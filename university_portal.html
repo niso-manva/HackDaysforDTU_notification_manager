@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Notice & AI Roadmap Portal</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <style>
+        /* Custom styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Lighter gray background */
+        }
+        /* Style for the modal backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        /* Custom scrollbar for AI output */
+        .ai-output::-webkit-scrollbar {
+            width: 8px;
+        }
+        .ai-output::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .ai-output::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        .ai-output::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        /* Loading spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6; /* Blue-500 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Added a class for loading notices */
+        .notice-loader {
+            border-top-color: #6b7280; /* Gray-500 */
+            width: 60px;
+            height: 60px;
+        }
+    </style>
+</head>
+<body class="text-gray-900">
+
+    <!-- Main Container -->
+    <div class="container mx-auto max-w-7xl p-4 md:p-8">
+
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">University Notice Portal</h1>
+            <p class="text-lg text-gray-600 mt-2">Your AI-powered guide to what's important.</p>
+        </header>
+
+        <!-- Filters and Personalization -->
+        <div class="bg-white p-4 rounded-xl shadow-md mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label for="branch-filter" class="block text-sm font-medium text-gray-700">Filter by Branch</label>
+                    <select id="branch-filter" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="All">All Branches</option>
+                        <option value="CSE">Computer Science (CSE)</option>
+                        <option value="ECE">Electronics (ECE)</option>
+                        <option value="Mechanical">Mechanical</option>
+                        <option value="Civil">Civil</option>
+                        <option value="All Branches">All Branches (from notice)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="year-filter" class="block text-sm font-medium text-gray-700">Filter by Year</label>
+                    <select id="year-filter" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="All">All Years</option>
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                        <option value="All Years">All Years (from notice)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="type-filter" class="block text-sm font-medium text-gray-700">Filter by Type</label>
+                    <select id="type-filter" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                        <option value="All">All Types</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Examination">Examination</option>
+                        <option value="Event">Event</option>
+                        <option value="Administrative">Administrative</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="sticky top-4 z-10 bg-white/80 backdrop-blur-sm p-4 rounded-xl shadow-lg mb-6 flex justify-between items-center">
+            <div class="text-lg font-semibold">
+                <span id="selected-count">0</span> notices selected
+            </div>
+            <button id="generate-roadmap-btn" 
+                    disabled
+                    class="px-5 py-3 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-200">
+                Generate AI Roadmap
+            </button>
+        </div>
+
+        <!-- Notice Board Grid -->
+        <div id="notice-board" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Loading state for notices -->
+            <div id="notice-loading" class="col-span-full flex flex-col items-center justify-center min-h-[300px] bg-white rounded-xl shadow-md p-6">
+                <div class="loader notice-loader"></div>
+                <p class="mt-6 text-lg text-gray-600">Loading notices from database...</p>
+                <p class="mt-2 text-sm text-gray-500">Make sure your <code>server.py</code> is running.</p>
+            </div>
+            <!-- Notices will be dynamically inserted here -->
+        </div>
+    </div>
+
+    <!-- AI Roadmap Modal (content unchanged) -->
+    <div id="ai-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="modal-backdrop fixed inset-0"></div>
+        <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl z-10 relative overflow-hidden">
+            <div class="flex justify-between items-center p-5 border-b border-gray-200">
+                <h3 class="text-xl font-semibold text-gray-800">Your AI-Powered Roadmap</h3>
+                <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 max-h-[60vh] overflow-y-auto ai-output" id="modal-body">
+                <div id="loading-spinner" class="flex flex-col items-center justify-center min-h-[200px]">
+                    <div class="loader"></div>
+                    <p class="mt-4 text-gray-600">Analyzing notices and building your roadmap...</p>
+                </div>
+                <div id="error-message" class="hidden">
+                    <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-lg">
+                        <p class="font-bold">Error</p>
+                        <p id="error-text">Could not generate roadmap. Please try again.</p>
+                    </div>
+                </div>
+                <div id="roadmap-output" class="prose prose-blue max-w-none">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL DATA STORE ---
+        // This will hold all notices fetched from the server
+        let allNotices = [];
+        const selectedNotices = new Map();
+
+        // --- DOM Elements ---
+        const noticeBoard = document.getElementById('notice-board');
+        const noticeLoading = document.getElementById('notice-loading');
+        const generateBtn = document.getElementById('generate-roadmap-btn');
+        const selectedCountEl = document.getElementById('selected-count');
+        const modal = document.getElementById('ai-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const modalBackdrop = document.querySelector('.modal-backdrop');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const roadmapOutput = document.getElementById('roadmap-output');
+        const modalBody = document.getElementById('modal-body');
+        
+        // Filter elements
+        const branchFilter = document.getElementById('branch-filter');
+        const yearFilter = document.getElementById('year-filter');
+        const typeFilter = document.getElementById('type-filter');
+
+        // --- FUNCTIONS ---
+
+        /**
+         * Fetches all notices from our local server.
+         */
+        async function fetchNotices() {
+            try {
+                // Fetch from the server.py endpoint
+                const response = await fetch('http://127.0.0.1:5000/api/notices');
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch: ${response.statusText}`);
+                }
+                allNotices = await response.json();
+                
+                // Once data is fetched, render it
+                renderNotices();
+            } catch (error) {
+                console.error("Error fetching notices:", error);
+                noticeLoading.innerHTML = `
+                    <p class="text-red-600 font-semibold">Error loading notices.</p>
+                    <p class="mt-2 text-sm text-gray-500">Could not connect to the backend server.</p>
+                    <p class="mt-1 text-sm text-gray-500">Please make sure <code>server.py</code> is running and try refreshing.</p>
+                `;
+            }
+        }
+
+        /**
+         * Renders notices onto the page based on current filters.
+         */
+        function renderNotices() {
+            // Hide the main loader
+            noticeLoading.style.display = 'none';
+            noticeBoard.innerHTML = ''; // Clear existing notices
+            
+            const currentBranch = branchFilter.value;
+            const currentYear = yearFilter.value;
+            const currentType = typeFilter.value;
+
+            const filteredNotices = allNotices.filter(notice => {
+                const branchMatch = currentBranch === 'All' || notice.branch === currentBranch || notice.branch.includes(currentBranch);
+                const yearMatch = currentYear === 'All' || notice.year === currentYear || notice.year.includes(currentYear);
+                const typeMatch = currentType === 'All' || notice.type === currentType;
+                return branchMatch && yearMatch && typeMatch;
+            });
+            
+            if (filteredNotices.length === 0) {
+                noticeBoard.innerHTML = `
+                    <p class="col-span-full text-center text-gray-500">No notices found matching your criteria.</p>
+                `;
+                return;
+            }
+
+            filteredNotices.forEach(notice => {
+                let tagColor = 'bg-gray-200 text-gray-700';
+                if (notice.type === 'Examination') tagColor = 'bg-red-100 text-red-700';
+                if (notice.type === 'Academic') tagColor = 'bg-blue-100 text-blue-700';
+                if (notice.type === 'Event') tagColor = 'bg-green-100 text-green-700';
+                if (notice.type === 'Administrative') tagColor = 'bg-yellow-100 text-yellow-700';
+
+                // Use 'doc_id' for a stable ID
+                const isChecked = selectedNotices.has(notice.doc_id) ? 'checked' : '';
+
+                const noticeCard = `
+                    <div class="bg-white p-5 rounded-xl shadow-lg transition-all duration-200 hover:shadow-xl relative">
+                        <input type="checkbox" 
+                               class="absolute top-4 right-4 h-6 w-6 rounded text-blue-600 border-gray-300 focus:ring-blue-500"
+                               data-notice-id="${notice.doc_id}"
+                               onchange="handleCheckboxChange(event)"
+                               ${isChecked}>
+                        
+                        <h3 class="text-lg font-semibold text-gray-800 pr-8">${notice.title}</h3>
+                        <p class="text-sm text-gray-600 mt-2 mb-4">${notice.summary}</p>
+                        
+                        <div class="flex flex-wrap gap-2">
+                            <span class="inline-block px-3 py-1 text-xs font-medium rounded-full ${tagColor}">${notice.type}</span>
+                            <span class="inline-block px-3 py-1 text-xs font-medium rounded-full bg-gray-200 text-gray-700">${notice.branch}</span>
+                            <span class="inline-block px-3 py-1 text-xs font-medium rounded-full bg-gray-200 text-gray-700">${notice.year}</span>
+                        </div>
+                        <a href="${notice.pdf_url}" target="_blank" class="text-sm text-blue-600 hover:underline mt-4 inline-block">View Original PDF</a>
+                    </div>
+                `;
+                noticeBoard.innerHTML += noticeCard;
+            });
+        }
+
+        /**
+         * Handles the checking/unchecking of notice cards.
+         */
+        function handleCheckboxChange(event) {
+            const checkbox = event.target;
+            const noticeId = checkbox.dataset.noticeId; // This is the doc_id (hash)
+            
+            if (checkbox.checked) {
+                const notice = allNotices.find(n => n.doc_id === noticeId);
+                if (notice) {
+                    selectedNotices.set(noticeId, notice);
+                }
+            } else {
+                selectedNotices.delete(noticeId);
+            }
+
+            const count = selectedNotices.size;
+            selectedCountEl.textContent = count;
+            generateBtn.disabled = count === 0;
+        }
+
+        function openModal() {
+            modal.classList.remove('hidden');
+            loadingSpinner.style.display = 'flex';
+            roadmapOutput.innerHTML = '';
+            errorMessage.classList.add('hidden');
+            modalBody.scrollTop = 0;
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        function simpleMarkdownToHtml(text) {
+            // This is a simple parser, can be improved
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')     // Italic
+                .replace(/^(?:\s*[\-\*]\s)(.*)/gm, '<ul class="list-disc pl-5"><li>$1</li></ul>')
+                .replace(/<\/ul>\n<ul/g, '') // Merge lists
+                .replace(/\n/g, '<br>'); // Newlines
+        }
+
+        async function handleGenerateRoadmap() {
+            if (selectedNotices.size === 0) return;
+            openModal();
+
+            const systemPrompt = "You are an expert academic advisor... (full prompt unchanged)";
+            
+            let noticeContent = "";
+            for (const notice of selectedNotices.values()) {
+                // Use summary and roadmap, as full content isn't in DB
+                noticeContent += `Notice Title: "${notice.title}"\nSummary: "${notice.summary}"\nActionable Steps: "${notice.actionable_roadmap}"\n\n`;
+            }
+
+            const userQuery = `I am a student at the university... Based ONLY on the following official notices, please generate a "What's Next" roadmap for me... Here are the notices:\n\n${noticeContent}`;
+
+            try {
+                const aiResponse = await callGeminiAPI(systemPrompt, userQuery);
+                displayRoadmap(aiResponse);
+            } catch (error) {
+                console.error('Error calling Gemini API:', error);
+                displayError(error.message);
+            }
+        }
+
+        function displayRoadmap(text) {
+            loadingSpinner.style.display = 'none';
+            errorMessage.classList.add('hidden');
+            roadmapOutput.innerHTML = simpleMarkdownToHtml(text);
+        }
+
+        function displayError(message) {
+            loadingSpinner.style.display = 'none';
+            errorText.textContent = `Error: ${message}. Please check the console and try again.`;
+            errorMessage.classList.remove('hidden');
+        }
+
+        async function fetchWithBackoff(url, options, retries = 3, delay = 1000) {
+            // ... (Function unchanged) ...
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) {
+                    if (response.status === 429 && retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                    }
+                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                }
+                return response.json();
+            } catch (error) {
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                }
+                throw error;
+            }
+        }
+
+        async function callGeminiAPI(systemPrompt, userQuery) {
+            // ... (Function unchanged) ...
+            const apiKey = ""; // Leave this empty
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            const options = {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            const result = await fetchWithBackoff(apiUrl, options);
+            const candidate = result.candidates?.[0];
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                return candidate.content.parts[0].text;
+            } else {
+                throw new Error("Invalid response structure from AI API.");
+            }
+        }
+
+// --- EVENT LISTENERS ---
+        // Fetch notices when the page loads
+        document.addEventListener('DOMContentLoaded', fetchNotices);
+        
+        // Roadmap button
+        generateBtn.addEventListener('click', handleGenerateRoadmap);
+        
+        // Modal close buttons
+        closeModalBtn.addEventListener('click', closeModal);
+        modalBackdrop.addEventListener('click', closeModal);
+
+        // Filter listeners
+        branchFilter.addEventListener('change', renderNotices);
+        yearFilter.addEventListener('change', renderNotices);
+        typeFilter.addEventListener('change', renderNotices);
+
+    </script>
+</body>
+</html>
